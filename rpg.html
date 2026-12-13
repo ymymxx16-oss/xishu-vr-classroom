@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🎮 聊齋奇遇記：戲術大冒險｜16-bit 像素 RPG</title>
+<script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #141020; color: #f8f4e6;
+    font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", monospace;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+  /* Retro Pixel Window */
+  .px-box {
+    background: #1b1730;
+    border: 4px solid #f4d284;
+    box-shadow: inset 0 0 0 3px #3d2e5c, 0 6px 0 #0b0814;
+    border-radius: 6px;
+  }
+  .px-btn {
+    background: #e86b3a; color: #fff; font-weight: 900;
+    border: 3px solid #ffe4a1;
+    box-shadow: inset -3px -3px 0 rgba(0,0,0,.28), 0 4px 0 #0b0814;
+    transition: transform .07s;
+    cursor: pointer;
+  }
+  .px-btn:hover { filter: brightness(1.08); }
+  .px-btn:active { transform: translateY(3px); box-shadow: inset -2px -2px 0 rgba(0,0,0,.28), 0 1px 0 #0b0814; }
+  .px-btn.blue { background: #3778c2; }
+  .px-btn.green { background: #3ba35c; }
+  .px-btn.purple { background: #764bc4; }
+  .px-btn.dark { background: #2d264a; color: #f8f4e6; }
+
+  /* Touch D-pad */
+  .dpad-btn {
+    width: 48px; height: 48px; background: rgba(27,23,48,0.85);
+    border: 3px solid #f4d284; color: #ffe4a1; font-size: 20px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 3px 0 #0b0814; border-radius: 8px; touch-action: none;
+  }
+  .dpad-btn:active { transform: translateY(2px); background: #4a3a73; }
+
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+  .shake { animation: shake .35s; }
+  @keyframes blink { 50% { opacity: 0.2; } }
+  .blink { animation: blink 1s infinite; }
+  @keyframes floatUp { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-42px); } }
+  .dmg-pop { position: absolute; font-weight: 900; font-size: 28px; pointer-events: none; animation: floatUp .85s ease-out forwards; text-shadow: 2px 2px 0 #000; }
+
+  .nice-scroll::-webkit-scrollbar { width: 6px; }
+  .nice-scroll::-webkit-scrollbar-thumb { background: #f4d284; border-radius: 3px; }
+</style>
+</head>
+<body class="flex flex-col h-full">
+
+<!-- ================= TITLE SCREEN ================= -->
+<div id="titleScreen" class="fixed inset-0 z-50 bg-[#120e21] flex flex-col items-center justify-center p-4 text-center">
+  <div class="px-box max-w-xl w-full p-6 sm:p-8 space-y-5 relative">
+    <div class="text-xs sm:text-sm font-black tracking-widest text-[#67e8f9]">南一六上國語第十課〈戲術〉・16-BIT 像素 RPG</div>
+    <h1 class="text-3xl sm:text-5xl font-black text-[#ffd86b] tracking-wider" style="text-shadow:4px 4px 0 #591c1c">
+      聊齋奇遇記<br><span class="text-2xl sm:text-3xl text-[#7ee8fa]">～戲術大冒險～</span>
+    </h1>
+    <div class="flex justify-center gap-6 py-2 text-5xl">
+      <span>🧑‍🎓</span><span>🪣</span><span>🍚</span><span>🦊</span>
+    </div>
+    <p class="text-sm sm:text-base text-[#e2daf0] leading-relaxed font-bold">
+      你化身清代小書生，走進熱鬧的聊齋古街！<br>
+      拜訪<b class="text-[#ffd86b]">蒲松齡、藥鋪掌櫃、木匠師傅、說書人與桶戲大師</b>，<br>
+      收集道具、親手演出「無底空桶變白米」，打敗最終<b class="text-[#ff8585]">賞析文妖</b>！
+    </p>
+    <div class="bg-[#282144] border-2 border-[#6e5ca3] rounded p-3 text-xs sm:text-sm text-[#cfc4eb] font-bold">
+      🕹️ 操作方式：鍵盤 <b>方向鍵 / WASD</b> 移動、<b>空白鍵 / Enter</b> 對話<br>
+      📱 平板／觸控：直接<b>點擊畫面角落</b>走過去，或用螢幕右下角十字鍵！
+    </div>
+    <button onclick="startGame()" class="px-btn text-xl sm:text-2xl px-8 py-3.5 rounded w-full sm:w-auto">
+      ▶ 按此開始冒險 START
+    </button>
+  </div>
+</div>
+
+<!-- ================= TOP RPG HUD ================= -->
+<header class="shrink-0 z-30 bg-[#19142b] border-b-4 border-[#f4d284] px-3 py-1.5 flex items-center gap-2 sm:gap-3 flex-wrap">
+  <div class="flex items-center gap-2">
+    <div class="w-9 h-9 bg-[#362b59] border-2 border-[#f4d284] rounded flex items-center justify-center text-xl">🧑‍🎓</div>
+    <div>
+      <div class="text-xs sm:text-sm font-black text-[#ffd86b] leading-none" id="hudRank">Lv.1 見習小書生</div>
+      <div class="flex items-center gap-1 mt-1">
+        <span id="hudHearts" class="text-xs tracking-tighter">❤️❤️❤️❤️❤️</span>
+        <span class="text-[11px] font-black text-[#67e8f9] ml-1" id="hudExp">EXP 0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Quest Tracker -->
+  <div class="flex-1 min-w-[180px] bg-[#261f42] border-2 border-[#6d5ca8] rounded px-2.5 py-1 flex items-center gap-2">
+    <span class="text-xs font-black bg-[#e86b3a] px-1.5 py-0.5 rounded shrink-0" id="hudQuestStep">任務 1/6</span>
+    <span class="text-xs sm:text-sm font-bold text-[#fff4d2] truncate" id="hudQuestText">前往左上角【聊齋茶攤】找蒲松齡爺爺！</span>
+  </div>
+
+  <!-- Inventory Mini Bar -->
+  <div class="hidden lg:flex items-center gap-1 bg-[#261f42] border-2 border-[#6d5ca8] rounded px-2 py-1 text-xs font-bold" id="hudBag">
+    <span class="text-[#a89bc9] mr-1">🎒</span><span class="text-[#786b99]">空</span>
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="flex items-center gap-1.5 ml-auto">
+    <button onclick="openScroll()" class="px-btn blue text-xs px-2.5 py-1.5 rounded">📖 原文</button>
+    <button onclick="openQuestLog()" class="px-btn purple text-xs px-2.5 py-1.5 rounded">📜 任務</button>
+    <button id="muteBtn" onclick="toggleMute()" class="px-btn dark text-xs px-2 py-1.5 rounded">🔊</button>
+  </div>
+</header>
+
+<!-- ================= GAME CANVAS STAGE ================= -->
+<main class="relative flex-1 min-h-0 flex items-center justify-center bg-[#0e0b18] overflow-hidden">
+  <canvas id="gameCanvas" class="max-w-full max-h-full shadow-2xl border-4 border-[#3a2f59]"></canvas>
+
+  <!-- Floating Hint Toast -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-40 px-box px-5 py-2 text-sm sm:text-base font-black text-[#ffd86b]"></div>
+
+  <!-- Interact Prompt Pill -->
+  <button id="interactHint" onclick="triggerInteract()" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-30 px-btn green px-5 py-2 rounded-full text-sm sm:text-base animate-bounce">
+    💬 按空白鍵 / 點此與 <span id="nearName">NPC</span> 對話
+  </button>
+
+  <!-- Mobile / Classroom Touch Controls -->
+  <div class="fixed bottom-3 left-3 z-30 grid grid-cols-3 gap-1 opacity-85 sm:opacity-75 hover:opacity-100">
+    <div></div>
+    <button class="dpad-btn" onpointerdown="holdDir(0,-1)" onpointerup="relDir()" onpointerleave="relDir()">▲</button>
+    <div></div>
+    <button class="dpad-btn" onpointerdown="holdDir(-1,0)" onpointerup="relDir()" onpointerleave="relDir()">◀</button>
+    <button class="dpad-btn" onpointerdown="holdDir(0,1)" onpointerup="relDir()" onpointerleave="relDir()">▼</button>
+    <button class="dpad-btn" onpointerdown="holdDir(1,0)" onpointerup="relDir()" onpointerleave="relDir()">▶</button>
+  </div>
+  <button onclick="triggerInteract()" class="fixed bottom-5 right-4 z-30 w-16 h-16 rounded-full px-btn text-2xl flex items-center justify-center opacity-90">A</button>
+</main>
+
+<!-- ================= RPG DIALOGUE / QUIZ / MAGIC / BOSS MODAL ================= -->
+<div id="rpgModal" class="fixed inset-0 z-40 bg-black/70 hidden items-end sm:items-center justify-center p-2 sm:p-4">
+  <div id="rpgBox" class="px-box w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+    <!-- Modal Header -->
+    <div class="bg-[#2c234d] border-b-4 border-[#f4d284] px-4 py-2.5 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span id="mAvatar" class="text-3xl bg-[#19142b] border-2 border-[#f4d284] rounded w-11 h-11 flex items-center justify-center shrink-0">👴</span>
+        <div class="min-w-0">
+          <div id="mSpeaker" class="text-lg font-black text-[#ffd86b] truncate">蒲松齡</div>
+          <div id="mSub" class="text-xs font-bold text-[#9be7ff] truncate">聊齋茶攤</div>
+        </div>
+      </div>
+      <button onclick="closeModal()" class="px-btn dark text-xs px-3 py-1.5 rounded">✕ 離開</button>
+    </div>
+    <!-- Modal Body -->
+    <div id="mBody" class="p-4 sm:p-5 overflow-y-auto flex-1 nice-scroll space-y-4"></div>
+  </div>
+</div>
+
+<!-- ================= TEXT SCROLL MODAL (原文速查) ================= -->
+<div id="scrollModal" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="px-box max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+    <div class="bg-[#2c234d] border-b-4 border-[#f4d284] px-4 py-3 flex items-center justify-between">
+      <h3 class="text-lg font-black text-[#ffd86b]">📖 第十課〈戲術〉蒲松齡・冒險速查卷軸</h3>
+      <button onclick="document.getElementById('scrollModal').classList.add('hidden')" class="px-btn dark text-xs px-3 py-1 rounded">✕</button>
+    </div>
+    <div class="p-5 overflow-y-auto space-y-3 text-sm sm:text-base nice-scroll">
+      <div class="bg-[#272042] border-2 border-[#f4d284] rounded p-4 leading-loose font-black text-lg text-[#fff4d2]">
+        有桶戲者，桶可容升；無底，中空，亦如俗戲。<br>
+        戲人以二席置街上，持一升入桶中；旋出，即有白米滿升，傾注席上；又取又傾，頃刻兩席皆滿。<br>
+        然後一一量入，畢而舉之，猶空桶。奇在多也！
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm font-bold text-[#d9d0f0]">
+        <div class="bg-[#241e3d] p-2.5 rounded">• <b>升</b>：方形量米工具（10升＝1斗）</div>
+        <div class="bg-[#241e3d] p-2.5 rounded">• <b>亦</b>：助詞，無義｜<b>也</b>：感嘆助詞</div>
+        <div class="bg-[#241e3d] p-2.5 rounded">• <b>旋出</b>：很快拿出｜<b>傾注</b>：全部倒出</div>
+        <div class="bg-[#241e3d] p-2.5 rounded">• <b>頃刻</b>：極短時間｜<b>畢</b>：結束</div>
+        <div class="bg-[#241e3d] p-2.5 rounded">• <b>舉之</b>：高舉桶子（之＝桶子）</div>
+        <div class="bg-[#241e3d] p-2.5 rounded">• <b>猶</b>：依然｜<b>映襯</b>：滿 vs. 空</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= QUEST LOG MODAL ================= -->
+<div id="questModal" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="px-box max-w-xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+    <div class="bg-[#2c234d] border-b-4 border-[#f4d284] px-4 py-3 flex items-center justify-between">
+      <h3 class="text-lg font-black text-[#ffd86b]">📜 六大主線任務與學習重點</h3>
+      <button onclick="document.getElementById('questModal').classList.add('hidden')" class="px-btn dark text-xs px-3 py-1 rounded">✕</button>
+    </div>
+    <div id="questListBody" class="p-4 overflow-y-auto space-y-2.5 nice-scroll"></div>
+  </div>
+</div>
+
+<script>
+/* =================== 8-BIT AUDIO ENGINE =================== */
+let actx = null, muted = false;
+function ctx() { return actx || (actx = new (window.AudioContext || window.webkitAudioContext)()); }
+function tone(f, d=0.09, type='square', vol=0.12, delay=0) {
+  if (muted) return;
+  try {
+    const c = ctx(), o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = f;
+    o.connect(g); g.connect(c.destination);
+    const t = c.currentTime + delay;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    o.start(t); o.stop(t + d);
+  } catch(e) {}
+}
+function sfxStep() { tone(160, 0.035, 'triangle', 0.05); }
+function sfxOk() { tone(523, .08, 'square', .12, 0); tone(659, .08, 'square', .12, .08); tone(784, .14, 'square', .14, .16); }
+function sfxBad() { tone(190, .14, 'sawtooth', .14, 0); tone(135, .22, 'sawtooth', .14, .14); }
+function sfxLevelUp() { [523,659,784,1046].forEach((f,i)=>tone(f,.12,'square',.13,i*.09)); }
+function sfxGong() { [220,277,330,440].forEach((f,i)=>tone(f,0.7,'triangle',0.12/(i+1),0)); }
+function toggleMute() { muted = !muted; document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊'; }
+
+/* =================== GAME STATE =================== */
+const QUESTS = [
+  { id:0, npc:'pu', title:'聊齋茶攤奇遇', goal:'找左上角【蒲松齡】認識作者與文言文', focus:'作者蒲松齡、《聊齋誌異》、69字文言文特色', reward:'🍵 聊齋茶壺' },
+  { id:1, npc:'herb', title:'藥鋪抓錯字雙胞胎', goal:'找上方【藥鋪掌櫃】整理生字與成語', focus:'易錯生字（傾/頃、猶、舀、鉅、靡、嘖）與成語', reward:'📜 密語譯卷' },
+  { id:2, npc:'carp', title:'木工坊挑選魔術道具', goal:'找右上角【木匠師傅】打造桶與升', focus:'「桶可容升；無底，中空」與古代量器「升斗」', reward:'🪣 桶＋📏升＋🧶席' },
+  { id:3, npc:'teller', title:'破解說書人的古文密語', goal:'找左下角【街頭說書人】破解代詞與助詞', focus:'代詞（者、之）、助詞（亦、也）與手法速度詞', reward:'🔔 開鑼銅錘' },
+  { id:4, npc:'master', title:'中央戲台：親演無底桶變米！', goal:'去中央【大戲台】找桶戲大師演出魔術', focus:'魔術流程步驟、實作變白米與「映襯」修辭（滿vs空）', reward:'✨ 戲法徽章' },
+  { id:5, npc:'boss', title:'最終戰：擊敗聊齋賞析文妖！', goal:'去右下角【考棚書院】挑戰終極 BOSS', focus:'文章賞析架構（首先→接著→最後）與並列／遞進複句', reward:'👑 首席戲法師' }
+];
+const RANKS = ['Lv.1 見習小書生','Lv.2 聊齋聽茶客','Lv.3 字詞小偵探','Lv.4 道具鑑定師','Lv.5 古文破譯者','Lv.6 街頭魔術師','Lv.MAX 聊齋首席大魔術師'];
+
+let state = {
+  quest: 0, // 0..6 (6 = all done)
+  hp: 5, maxHp: 5, exp: 0,
+  bag: [],
+  wrongCount: 0,
+  modalOpen: false
+};
+
+/* =================== TILEMAP WORLD (20 x 13 tiles, 40px each = 800x520) =================== */
+const TILE = 40, COLS = 20, ROWS = 13;
+// Map codes: 0=grass, 1=stone road, 2=wall/roof(solid), 3=tree(solid), 4=stage wood, 5=mat, 6=water/pond(solid), 7=lantern post(solid)
+const MAP = [
+  [3,3,2,2,2,3,3,2,2,2,2,3,3,3,2,2,2,2,3,3],
+  [3,2,2,2,2,3,2,2,2,2,2,2,3,2,2,2,2,2,2,3],
+  [3,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3],
+  [3,1,0,0,0,1,0,0,0,1,1,0,0,0,1,0,0,0,1,3],
+  [3,1,0,0,0,1,0,4,4,4,4,4,4,0,1,0,0,0,1,3],
+  [3,1,1,1,1,1,0,4,5,4,4,5,4,0,1,1,1,1,1,3],
+  [3,1,0,0,0,1,0,4,4,4,4,4,4,0,1,0,0,0,1,3],
+  [3,1,0,0,0,1,0,0,1,1,1,1,0,0,1,0,0,0,1,3],
+  [3,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3],
+  [3,2,2,2,1,0,0,0,1,0,0,1,0,0,1,2,2,2,2,3],
+  [3,2,2,2,1,0,6,6,1,0,0,1,0,0,1,2,2,2,2,3],
+  [3,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3],
+  [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]
+];
+
+const NPCS = [
+  { id:'pu', name:'蒲松齡爺爺', place:'🍵 聊齋茶攤', x:3, y:2.1, emoji:'👴', color:'#38bdf8', questId:0 },
+  { id:'herb', name:'藥鋪掌櫃', place:'🏮 字詞藥鋪', x:9.5, y:2.1, emoji:'🧑‍⚕️', color:'#fb923c', questId:1 },
+  { id:'carp', name:'木匠師傅', place:'🪵 木工升斗店', x:16, y:2.1, emoji:'👷', color:'#a78bfa', questId:2 },
+  { id:'teller', name:'街頭說書人', place:'📚 說書茶座', x:4.2, y:9.2, emoji:'🧙‍♂️', color:'#2dd4bf', questId:3 },
+  { id:'master', name:'桶戲大師', place:'🪣 中央魔術大戲台', x:10, y:5.1, emoji:'🎩', color:'#f43f5e', questId:4 },
+  { id:'boss', name:'聊齋賞析文妖', place:'🏛️ 考棚書院', x:16.5, y:8.8, emoji:'🦊', color:'#facc15', questId:5 }
+];
+
+const player = { x: 9.5, y: 7.5, dir: 'down', step: 0, targetX: null, targetY: null };
+const keys = {};
+let holdVec = { x: 0, y: 0 };
+let tick = 0, stepSoundCd = 0;
+
+/* =================== CANVAS SETUP & PIXEL RENDERING =================== */
+const canvas = document.getElementById('gameCanvas');
+const g = canvas.getContext('2d');
+canvas.width = COLS * TILE;
+canvas.height = ROWS * TILE;
+g.imageSmoothingEnabled = false;
+
+function isSolid(tx, ty) {
+  const cx = Math.floor(tx), cy = Math.floor(ty);
+  if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) return true;
+  const t = MAP[cy][cx];
+  return t === 2 || t === 3 || t === 6 || t === 7;
+}
+
+function drawWorld() {
+  tick++;
+  // 1. Tiles
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const t = MAP[y][x], px = x * TILE, py = y * TILE;
+      if (t === 0) { // grass
+        g.fillStyle = (x + y) % 2 ? '#3f7d4d' : '#468754';
+        g.fillRect(px, py, TILE, TILE);
+        g.fillStyle = '#5aa368';
+        g.fillRect(px + 8, py + 12, 4, 4);
+        g.fillRect(px + 26, py + 26, 4, 4);
+      } else if (t === 1) { // stone path
+        g.fillStyle = '#c9b38c';
+        g.fillRect(px, py, TILE, TILE);
+        g.fillStyle = '#b89f74';
+        g.fillRect(px + 2, py + 2, 16, 16);
+        g.fillRect(px + 22, py + 22, 16, 16);
+        g.fillStyle = '#d9c6a3';
+        g.fillRect(px + 4, py + 4, 12, 3);
+      } else if (t === 2) { // Qing roof / building
+        g.fillStyle = '#5c2c2c';
+        g.fillRect(px, py, TILE, TILE);
+        g.fillStyle = '#7d3838';
+        g.fillRect(px + 2, py + 4, TILE - 4, 12);
+        g.fillStyle = '#3b1c1c';
+        g.fillRect(px, py + 18, TILE, 4);
+        g.fillStyle = '#f4d284';
+        g.fillRect(px + 6, py + 24, TILE - 12, 10);
+      } else if (t === 3) { // pixel tree
+        g.fillStyle = '#346940';
+        g.fillRect(px, py, TILE, TILE);
+        g.fillStyle = '#6b4423';
+        g.fillRect(px + 15, py + 24, 10, 14);
+        g.fillStyle = '#255c34';
+        g.fillRect(px + 6, py + 6, 28, 22);
+        g.fillStyle = '#3d8f52';
+        g.fillRect(px + 10, py + 8, 20, 14);
+      } else if (t === 4) { // stage wood
+        g.fillStyle = '#8f522d';
+        g.fillRect(px, py, TILE, TILE);
+        g.fillStyle = '#a86439';
+        g.fillRect(px + 2, py + 2, TILE - 4, TILE - 6);
+        g.fillStyle = '#633519';
+        g.fillRect(px, py + TILE - 4, TILE, 4);
+      } else if (t === 5) { // straw mat on stage
+        g.fillStyle = '#8f522d';
+        g.fillRect(px, py, TILE, TILE);
+        g.fillStyle = '#ebd086';
+        g.fillRect(px + 3, py + 5, TILE - 6, TILE - 10);
+        g.fillStyle = '#cfa953';
+        for (let i = 8; i < TILE - 8; i += 6) g.fillRect(px + 5, py + i, TILE - 10, 2);
+      } else if (t === 6) { // pond
+        g.fillStyle = '#2b7bb9';
+        g.fillRect(px, py, TILE, TILE);
+        g.fillStyle = '#67c6f5';
+        const wave = Math.sin(tick * 0.08 + x) * 3;
+        g.fillRect(px + 8 + wave, py + 14, 14, 3);
+        g.fillRect(px + 16 - wave, py + 26, 12, 3);
+      }
+    }
+  }
+
+  // 2. Building Signs (Pixel Banners)
+  drawSign(2.2, 0.5, '🍵 聊齋茶攤', '#2a6f97');
+  drawSign(7.8, 0.5, '🏮 字詞藥鋪', '#c95f28');
+  drawSign(14.5, 0.5, '🪵 木工升斗店', '#6c47b8');
+  drawSign(8.1, 3.6, '🎩 中央魔術大戲台', '#b82538');
+  drawSign(1.6, 9.5, '📚 說書茶座', '#1f7a6e');
+  drawSign(15.2, 9.5, '🏛️ 考棚書院', '#b07b15');
+
+  // Stage Center Props (Barrel & Rice mounds if quest 4 done)
+  g.fillStyle = '#6e3f1d';
+  g.fillRect(9.7 * TILE, 4.9 * TILE, 22, 24);
+  g.fillStyle = '#b5713a';
+  g.fillRect(9.7 * TILE + 3, 4.9 * TILE + 3, 16, 18);
+  if (state.quest >= 5) {
+    g.fillStyle = '#fffef2';
+    g.beginPath(); g.arc(8.5 * TILE, 5.5 * TILE, 12, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(11.5 * TILE, 5.5 * TILE, 12, 0, Math.PI * 2); g.fill();
+  }
+
+  // 3. NPCs with Quest Markers
+  let nearNpc = null;
+  NPCS.forEach(n => {
+    const nx = n.x * TILE, ny = n.y * TILE;
+    // Shadow
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.fillRect(nx - 12, ny + 12, 24, 6);
+    // Pixel body
+    g.fillStyle = n.color;
+    g.fillRect(nx - 10, ny - 6, 20, 20);
+    // Emoji head
+    g.font = '24px sans-serif';
+    g.textAlign = 'center';
+    g.fillText(n.emoji, nx, ny + 2);
+    // Name tag
+    g.font = 'bold 11px "Noto Sans TC", sans-serif';
+    g.fillStyle = 'rgba(20,16,32,0.82)';
+    g.fillRect(nx - 32, ny + 18, 64, 15);
+    g.fillStyle = '#fff4d2';
+    g.fillText(n.name, nx, ny + 29);
+
+    // Quest Marker (! for active, ✓ for completed)
+    const bob = Math.sin(tick * 0.12) * 4;
+    if (n.questId === state.quest) {
+      g.fillStyle = '#facc15';
+      g.fillRect(nx - 9, ny - 40 + bob, 18, 20);
+      g.fillStyle = '#1b1730';
+      g.font = '900 15px monospace';
+      g.fillText('!', nx, ny - 25 + bob);
+    } else if (n.questId < state.quest) {
+      g.fillStyle = '#4ade80';
+      g.font = '900 14px monospace';
+      g.fillText('✓', nx, ny - 24);
+    }
+
+    const dist = Math.hypot(player.x - n.x, player.y - n.y);
+    if (dist < 1.55) nearNpc = n;
+  });
+
+  // 4. Player Character (Pixel Scholar)
+  const px = player.x * TILE, py = player.y * TILE;
+  const walkBob = (player.step % 20 > 10) ? -2 : 0;
+  g.fillStyle = 'rgba(0,0,0,0.4)';
+  g.fillRect(px - 11, py + 12, 22, 6);
+  // Robe
+  g.fillStyle = '#2dd4bf';
+  g.fillRect(px - 10, py - 4 + walkBob, 20, 18);
+  g.fillStyle = '#facc15';
+  g.fillRect(px - 10, py + 4 + walkBob, 20, 3);
+  // Head
+  g.font = '26px sans-serif';
+  g.textAlign = 'center';
+  g.fillText('🧑‍🎓', px, py + 2 + walkBob);
+
+  // Target marker if click-to-move
+  if (player.targetX !== null) {
+    g.strokeStyle = '#ffd86b';
+    g.lineWidth = 2;
+    g.strokeRect(player.targetX * TILE - 8, player.targetY * TILE - 8, 16, 16);
+  }
+
+  // Update interact button
+  const hint = document.getElementById('interactHint');
+  if (nearNpc && !state.modalOpen) {
+    hint.classList.remove('hidden');
+    document.getElementById('nearName').textContent = nearNpc.name;
+    window._nearNpc = nearNpc;
+  } else {
+    hint.classList.add('hidden');
+    window._nearNpc = null;
+  }
+}
+
+function drawSign(tx, ty, label, bg) {
+  const x = tx * TILE, y = ty * TILE;
+  g.font = 'bold 12px "Noto Sans TC", sans-serif';
+  const w = g.measureText(label).width + 16;
+  g.fillStyle = bg;
+  g.fillRect(x, y, w, 22);
+  g.strokeStyle = '#f4d284';
+  g.lineWidth = 2;
+  g.strokeRect(x, y, w, 22);
+  g.fillStyle = '#ffffff';
+  g.textAlign = 'left';
+  g.fillText(label, x + 8, y + 15);
+}
+
+/* =================== MOVEMENT LOOP =================== */
+function updateMovement() {
+  if (state.modalOpen) return;
+  let dx = 0, dy = 0;
+  if (keys['ArrowUp'] || keys['KeyW']) dy -= 1;
+  if (keys['ArrowDown'] || keys['KeyS']) dy += 1;
+  if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1;
+  if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
+  if (holdVec.x || holdVec.y) { dx = holdVec.x; dy = holdVec.y; }
+
+  if (dx || dy) {
+    player.targetX = null; player.targetY = null;
+  } else if (player.targetX !== null) {
+    const vx = player.targetX - player.x, vy = player.targetY - player.y;
+    const d = Math.hypot(vx, vy);
+    if (d < 0.15) { player.targetX = null; player.targetY = null; }
+    else { dx = vx / d; dy = vy / d; }
+  }
+
+  if (dx || dy) {
+    const spd = 0.085;
+    const mag = Math.hypot(dx, dy) || 1;
+    const nx = player.x + (dx / mag) * spd;
+    const ny = player.y + (dy / mag) * spd;
+    if (!isSolid(nx, player.y)) player.x = nx;
+    if (!isSolid(player.x, ny)) player.y = ny;
+    player.step++;
+    if (++stepSoundCd > 14) { sfxStep(); stepSoundCd = 0; }
+  }
+}
+
+function gameLoop() {
+  updateMovement();
+  drawWorld();
+  requestAnimationFrame(gameLoop);
+}
+
+// Input handlers
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if ((e.code === 'Space' || e.code === 'Enter') && !state.modalOpen && window._nearNpc) {
+    e.preventDefault();
+    triggerInteract();
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+function holdDir(x, y) { holdVec = { x, y }; }
+function relDir() { holdVec = { x: 0, y: 0 }; }
+
+canvas.addEventListener('pointerdown', e => {
+  if (state.modalOpen) return;
+  const r = canvas.getBoundingClientRect();
+  const tx = ((e.clientX - r.left) / r.width) * COLS;
+  const ty = ((e.clientY - r.top) / r.height) * ROWS;
+  // If clicked right on an NPC nearby, interact immediately
+  const clickedNpc = NPCS.find(n => Math.hypot(tx - n.x, ty - n.y) < 1.1);
+  if (clickedNpc && Math.hypot(player.x - clickedNpc.x, player.y - clickedNpc.y) < 1.8) {
+    openNpc(clickedNpc);
+    return;
+  }
+  player.targetX = tx; player.targetY = ty;
+});
+
+function triggerInteract() {
+  if (window._nearNpc && !state.modalOpen) openNpc(window._nearNpc);
+}
+
+/* =================== HUD & UTILS =================== */
+function updateHUD() {
+  document.getElementById('hudRank').textContent = RANKS[Math.min(RANKS.length - 1, state.quest)];
+  document.getElementById('hudHearts').textContent = '❤️'.repeat(state.hp) + '🖤'.repeat(Math.max(0, state.maxHp - state.hp));
+  document.getElementById('hudExp').textContent = 'EXP ' + state.exp;
+  if (state.quest < QUESTS.length) {
+    document.getElementById('hudQuestStep').textContent = `任務 ${state.quest + 1}/6`;
+    document.getElementById('hudQuestText').textContent = QUESTS[state.quest].goal;
+  } else {
+    document.getElementById('hudQuestStep').textContent = '全破！';
+    document.getElementById('hudQuestText').textContent = '🎉 恭喜成為聊齋首席大魔術師！可自由重溫各關卡！';
+  }
+  const bagEl = document.getElementById('hudBag');
+  bagEl.innerHTML = '<span class="text-[#a89bc9] mr-1">🎒</span>' + (state.bag.length ? state.bag.map(i => `<span class="bg-[#382d5e] px-1.5 py-0.5 rounded">${i}</span>`).join('') : '<span class="text-[#786b99]">空</span>');
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(window._tTo);
+  window._tTo = setTimeout(() => el.classList.add('hidden'), 2800);
+}
+
+function gainReward(qIdx) {
+  if (state.quest === qIdx) {
+    const q = QUESTS[qIdx];
+    state.quest++;
+    state.exp += 100;
+    state.hp = state.maxHp; // heal on level up
+    state.bag.push(q.reward);
+    updateHUD();
+    sfxLevelUp();
+    toast(`🎉 任務完成！獲得【${q.reward}】＋100 EXP！`);
+  }
+}
+
+function openScroll() { document.getElementById('scrollModal').classList.remove('hidden'); document.getElementById('scrollModal').classList.add('flex'); }
+function openQuestLog() {
+  document.getElementById('questListBody').innerHTML = QUESTS.map((q, i) => {
+    const done = i < state.quest, cur = i === state.quest;
+    return `<div class="p-3 rounded border-2 ${done?'border-[#4ade80] bg-[#1d332a]':cur?'border-[#facc15] bg-[#30274f]':'border-[#453a6b] bg-[#211b38] opacity-70'}">
+      <div class="flex items-center justify-between font-black text-sm">
+        <span class="text-[#ffd86b]">${done?'✅':cur?'⭐':'🔒'} 任務 ${i+1}：${q.title}</span>
+        <span class="text-xs text-[#9be7ff]">${q.reward}</span>
+      </div>
+      <div class="text-xs font-bold text-[#e2daf0] mt-1">📍 ${q.goal}</div>
+      <div class="text-xs text-[#a89bc9] mt-0.5">📚 學習重點：${q.focus}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('questModal').classList.remove('hidden');
+  document.getElementById('questModal').classList.add('flex');
+}
+
+/* =================== NPC DIALOGUE & QUEST SCENES =================== */
+function openModal(speaker, sub, avatar, html) {
+  state.modalOpen = true;
+  document.getElementById('mSpeaker').textContent = speaker;
+  document.getElementById('mSub').textContent = sub;
+  document.getElementById('mAvatar').textContent = avatar;
+  document.getElementById('mBody').innerHTML = html;
+  const m = document.getElementById('rpgModal');
+  m.classList.remove('hidden'); m.classList.add('flex');
+}
+function closeModal() {
+  state.modalOpen = false;
+  const m = document.getElementById('rpgModal');
+  m.classList.add('hidden'); m.classList.remove('flex');
+}
+
+function openNpc(n) {
+  tone(660, 0.08);
+  if (n.questId > state.quest) {
+    const req = QUESTS[state.quest];
+    openModal(n.name, n.place, n.emoji, `
+      <p class="text-base sm:text-lg font-bold leading-relaxed">「小書生，你來得早了一點！請先去完成目前的任務：<b class="text-[#ffd86b]">${req.goal}</b>，再來找我吧！」</p>
+      <div class="text-right"><button onclick="closeModal()" class="px-btn px-5 py-2 rounded">好的，我先去！</button></div>`);
+    return;
+  }
+  if (n.id === 'pu') runQuest0();
+  else if (n.id === 'herb') runQuest1();
+  else if (n.id === 'carp') runQuest2();
+  else if (n.id === 'teller') runQuest3();
+  else if (n.id === 'master') runQuest4();
+  else if (n.id === 'boss') runQuest5();
+}
+
+// Reusable RPG Quiz Runner inside Modal
+function runQuizSequence(npc, intro, questions, onComplete) {
+  let idx = 0;
+  function showIntro() {
+    openModal(npc.name, npc.place, npc.emoji, `
+      <div class="bg-[#282047] border-2 border-[#6d5ca8] rounded p-4 text-base sm:text-lg font-bold leading-relaxed">${intro}</div>
+      <div class="text-right"><button id="qStartBtn" class="px-btn green px-6 py-2.5 rounded text-base">⚔️ 接受考驗！</button></div>`);
+    document.getElementById('qStartBtn').onclick = showQ;
+  }
+  function showQ() {
+    const q = questions[idx];
+    openModal(npc.name, `${npc.place}（考驗 ${idx+1}/${questions.length}）`, npc.emoji, `
+      <div class="text-lg sm:text-xl font-black text-[#ffd86b]">${q.q}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        ${q.o.map((opt, i) => `<button class="qopt px-btn dark text-left p-3 rounded text-sm sm:text-base" data-i="${i}"><span class="text-[#ffd86b] mr-2">${'ABCD'[i]}.</span>${opt}</button>`).join('')}
+      </div>
+      <div id="qFb" class="hidden p-3 rounded font-bold text-sm"></div>`);
+    document.querySelectorAll('.qopt').forEach(btn => {
+      btn.onclick = () => {
+        const pick = +btn.dataset.i;
+        const fb = document.getElementById('qFb');
+        fb.classList.remove('hidden');
+        if (pick === q.a) {
+          sfxOk();
+          fb.className = 'p-3 rounded font-bold text-sm bg-[#1b4332] border-2 border-[#4ade80] text-[#bbf7d0]';
+          fb.innerHTML = `✅ 答對了！${q.exp}<div class="mt-2 text-right"><button id="qNext" class="px-btn green px-4 py-1.5 rounded text-sm">${idx+1 < questions.length ? '下一題 ▶' : '完成考驗 🎉'}</button></div>`;
+          document.querySelectorAll('.qopt').forEach(b => b.disabled = true);
+          document.getElementById('qNext').onclick = () => {
+            idx++;
+            if (idx < questions.length) showQ(); else onComplete();
+          };
+        } else {
+          sfxBad();
+          state.wrongCount++;
+          state.hp = Math.max(1, state.hp - 1); updateHUD();
+          document.getElementById('rpgBox').classList.add('shake');
+          setTimeout(() => document.getElementById('rpgBox').classList.remove('shake'), 380);
+          fb.className = 'p-3 rounded font-bold text-sm bg-[#4c1d24] border-2 border-[#f87171] text-[#fecaca]';
+          fb.textContent = '❌ 哎呀答錯了（扣 1 顆心），再仔細想想看！提示：可點上方「📖 原文」偷看喔！';
+        }
+      };
+    });
+  }
+  showIntro();
+}
+
+/* ---- QUEST 0: 蒲松齡 ---- */
+function runQuest0() {
+  const n = NPCS[0];
+  runQuizSequence(n,
+    '「歡迎小書生！我就是清代的<b class="text-[#ffd86b]">蒲松齡</b>。我平時喜歡擺茶攤請路人喝茶，換取他們口中的<b class="text-[#67e8f9]">奇聞異事</b>寫進《聊齋誌異》！今天街上有一場超神奇的桶戲魔術，先回答我兩題，我就把茶壺借你去闖關！」',
+    [
+      { q:'請問〈戲術〉是選自蒲松齡的哪一部著名文言短篇小說集？', o:['《三國演義》','《西遊記》','《聊齋誌異》','《水滸傳》'], a:2, exp:'《聊齋誌異》雖然多寫狐仙神怪，但也生動記錄了民間神奇的戲法！' },
+      { q:'〈戲術〉這篇文言文（不含標點）非常精簡，大約只有多少個字？', o:['只有 69 個字，卻鉅細靡遺！','大約 5000 字長篇大論','只有 10 個字','沒有文字只有圖畫'], a:0, exp:'文言文最大的特色就是「用字精簡、單字表意」，不到百字就寫活整場魔術！' }
+    ],
+    () => {
+      gainReward(0);
+      openModal(n.name, n.place, n.emoji, `
+        <p class="text-base font-bold text-[#bbf7d0]">「好極了！這把【🍵 聊齋茶壺】送給你！快往右邊走到<b class="text-[#ffd86b]">【字詞藥鋪】</b>，掌櫃正為了生字雙胞胎煩惱呢！」</p>
+        <div class="text-right"><button onclick="closeModal()" class="px-btn px-5 py-2 rounded">出發去藥鋪 ▶</button></div>`);
+    }
+  );
+}
+
+/* ---- QUEST 1: 藥鋪掌櫃（生字與成語）---- */
+function runQuest1() {
+  const n = NPCS[1];
+  runQuizSequence(n,
+    '「哎呀救命！我藥櫃裡的<b class="text-[#ffd86b]">易錯生字與成語標籤</b>全被打翻混在一起了！小書生快幫我分辨這 4 張字卡，我就送你解讀古文的【📜 密語譯卷】！」',
+    [
+      { q:'雙胞胎辨識：「『傾』注席上」與「『頃』刻兩席皆滿」，讀音分別是？', o:['ㄑㄧㄥˇ ／ ㄑㄧㄥ','ㄑㄧㄥ ／ ㄑㄧㄥˇ','ㄑㄧㄥˋ ／ ㄐㄧㄥˇ','ㄐㄧㄥ ／ ㄑㄧㄥ'], a:1, exp:'人字旁的「傾」讀 ㄑㄧㄥ（倒出來）；沒人字旁的「頃」讀 ㄑㄧㄥˇ（極短時間）！' },
+      { q:'「畢而舉之，『猶』空桶」中的「猶」字是什麼意思？', o:['猶豫不決','依然、還是','好像猴子','已經破掉'], a:1, exp:'「猶空桶」就是「依然是原本的空桶」！' },
+      { q:'作者僅用不到百字就把人物、道具、過程寫得清清楚楚、毫不遺漏，可用哪個成語形容？', o:['鉅細靡遺','以卵擊石','大勢已去','勃然大怒'], a:0, exp:'「鉅細靡遺」（靡讀 ㄇㄧˇ）指大小事情都沒有遺漏！' },
+      { q:'觀眾看完這場不可思議的魔術，忍不住一直拍手讚嘆，最適合用哪個成語？', o:['驚慌不已','嘖嘖稱奇','憂心如焚','三足鼎立'], a:1, exp:'「嘖嘖稱奇」（嘖讀 ㄗㄜˊ）就是不停讚嘆真是奇妙！' }
+    ],
+    () => {
+      gainReward(1);
+      openModal(n.name, n.place, n.emoji, `
+        <p class="text-base font-bold text-[#bbf7d0]">「太感謝了！這份【📜 密語譯卷】給你！接下來請往右上角去<b class="text-[#ffd86b]">【木工升斗店】</b>找木匠師傅領魔術道具！」</p>
+        <div class="text-right"><button onclick="closeModal()" class="px-btn px-5 py-2 rounded">去木工坊 ▶</button></div>`);
+    }
+  );
+}
+
+/* ---- QUEST 2: 木匠師傅（道具與升斗）---- */
+function runQuest2() {
+  const n = NPCS[2];
+  runQuizSequence(n,
+    '「嘿！要幫桶戲大師領道具嗎？我店裡木桶、量器這麼多，你得靠課文『<b class="text-[#ffd86b]">桶可容升；無底，中空</b>』的線索，挑出正確的道具才能帶走喔！」',
+    [
+      { q:'依照課文「桶可容升；無底，中空」，該挑選哪一種木桶？', o:['裝滿水的密封大水缸','能放進一個「升」、沒有底、中間是空的木桶','有雙層暗格的鐵箱','比房子還高的巨型木桶'], a:1, exp:'沒底、中空就像一般民間戲法桶子，卻能變出大量白米才更神奇！' },
+      { q:'古代的量米工具「升」，十升等於一「斗」。成語「升斗小民」是指什麼？', o:['專門變魔術的人','每天為微薄糧食奔波的一般平民百姓','很有錢的大富翁','力氣很大的人'], a:1, exp:'沒錯！升和斗是古代買賣五穀的日常量器，因此「升斗小民」代指一般老百姓。' },
+      { q:'除了無底空桶和方形木升，桶戲者還需要鋪在街上的哪項道具？', o:['兩張草席（二席）','三把雨傘','五張椅子','一面大鼓'], a:0, exp:'「戲人以二席置街上」，席同「蓆」，是用草或竹編成的墊子！' }
+    ],
+    () => {
+      gainReward(2);
+      openModal(n.name, n.place, n.emoji, `
+        <p class="text-base font-bold text-[#bbf7d0]">「眼光真準！把【🪣 桶＋📏升＋🧶席】收進背包吧！現在去左下角<b class="text-[#ffd86b]">【說書茶座】</b>找說書人破解古文密語！」</p>
+        <div class="text-right"><button onclick="closeModal()" class="px-btn px-5 py-2 rounded">去找說書人 ▶</button></div>`);
+    }
+  );
+}
+
+/* ---- QUEST 3: 說書人（代詞助詞與速度詞）---- */
+function runQuest3() {
+  const n = NPCS[3];
+  runQuizSequence(n,
+    '「小書生，想登台變戲法，得先讀懂文言文裡的<b class="text-[#ffd86b]">代詞、助詞</b>和<b class="text-[#67e8f9]">動作速度詞</b>！過關我就把【🔔 開鑼銅錘】交給你！」',
+    [
+      { q:'「有桶戲『者』」與「畢而舉『之』」中，「者」和「之」都是代詞，分別代表什麼？', o:['桶子 ／ 觀眾','表演桶戲的人 ／ 桶子','白米 ／ 席子','街上 ／ 木升'], a:1, exp:'「者」＝……的人；「之」代替前面提過的「桶子」！' },
+      { q:'「『亦』如俗戲」與「奇在多『也』！」中，「亦」和「也」屬於哪一類詞？', o:['動詞','量詞','語助詞（亦無實義、也表感嘆）','名詞'], a:2, exp:'太棒了！文言文常透過語助詞「亦、也」讓語氣更流暢或加強驚嘆！' },
+      { q:'課文用哪一組語詞來展現魔術師「俐落、快速、流暢」的手法？', o:['無底、中空','旋出、即有、又取又傾、頃刻','二席、街上','白米、空桶'], a:1, exp:'「旋出（很快拿出）、即有、又取又傾、頃刻（一瞬間）」讓節奏超緊湊！' }
+    ],
+    () => {
+      gainReward(3);
+      openModal(n.name, n.place, n.emoji, `
+        <p class="text-base font-bold text-[#bbf7d0]">「咚——！這支【🔔 開鑼銅錘】交給你！快走上中央的<b class="text-[#ffd86b]">【魔術大戲台】</b>，找桶戲大師親手演出變白米奇術吧！」</p>
+        <div class="text-right"><button onclick="closeModal()" class="px-btn px-5 py-2 rounded">登上大戲台 ▶</button></div>`);
+    }
+  );
+}
+
+/* ---- QUEST 4: 中央戲台（互動像素魔術實演＋映襯修辭）---- */
+function runQuest4() {
+  const n = NPCS[4];
+  let step = 0, pours = 0;
+
+  function renderStage() {
+    openModal(n.name, '🎩 中央魔術大戲台・親手演出〈戲術〉！', n.emoji, `
+      <div class="bg-[#120d22] border-3 border-[#f4d284] rounded p-3 text-center">
+        <div class="text-xs font-black text-[#67e8f9] mb-2">【古文實演提示】請依照課文正確順序操作道具！</div>
+        <div class="grid grid-cols-3 gap-2 items-end min-h-[125px] bg-[#2a1d17] rounded p-3 border-2 border-[#6e462b]">
+          <div>
+            <div class="text-3xl transition-all" style="transform:scale(${0.6 + Math.min(4,pours)*0.2})">${pours>=1?'🍚'.repeat(Math.min(3,pours)):''}</div>
+            <div class="mt-1 py-1 rounded text-xs font-black ${step>=1?'bg-[#e5c17b] text-[#4a310e]':'bg-black/30 text-white/30'}">${step>=1?'🧶 左草席':'（空地）'}</div>
+          </div>
+          <div>
+            <div class="text-5xl transition-transform duration-300" id="pxBucket" style="${step===2||step===4?'transform:translateY(-22px) rotate(-14deg)':''}">🪣</div>
+            <div class="text-xs font-black mt-1 text-[#ffd86b]">${step===2?'無底・中空！':step===4?'畢而舉之，猶空桶！':'無底木桶'}</div>
+          </div>
+          <div>
+            <div class="text-3xl transition-all" style="transform:scale(${0.6 + Math.min(4,pours)*0.2})">${pours>=2?'🍚'.repeat(Math.min(3,pours-1)):''}</div>
+            <div class="mt-1 py-1 rounded text-xs font-black ${step>=1?'bg-[#e5c17b] text-[#4a310e]':'bg-black/30 text-white/30'}">${step>=1?'🧶 右草席':'（空地）'}</div>
+          </div>
+        </div>
+        <div id="magLog" class="mt-2 text-sm font-black text-[#ffd86b]">
+          ${step===0?'第一步：先把兩張草席鋪在街上（以二席置街上）！':
+            step===1?'第二步：高舉木桶向觀眾證明它「無底，中空」！':
+            step===2?`第三步：連按「又取又傾」4 次變出滿席白米！（目前 ${pours}/4 次）`:
+            step===3?'第四步：兩席皆滿！現在「一一量入，畢而舉之」收回白米！':
+            '🎉 觀眾齊聲大喊：「奇在多也！竟然猶空桶！」'}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button onclick="window._magAct(1)" class="px-btn ${step===0?'green':'dark'} py-2 px-2 rounded text-xs">① 以二席置街上</button>
+        <button onclick="window._magAct(2)" class="px-btn ${step===1?'blue':'dark'} py-2 px-2 rounded text-xs">② 展示無底中空</button>
+        <button onclick="window._magAct(3)" class="px-btn ${step===2?'':'dark'} py-2 px-2 rounded text-xs">③ 旋出傾注 (${pours}/4)</button>
+        <button onclick="window._magAct(4)" class="px-btn ${step===3?'purple':'dark'} py-2 px-2 rounded text-xs">④ 量入・舉之</button>
+      </div>
+      ${step===4 ? `<div class="bg-[#251d42] border-2 border-[#f4d284] rounded p-3 space-y-2">
+        <div class="font-black text-base text-[#ffd86b]">⚖️ 桶戲大師最後一問：「頃刻兩席皆『滿』」和「猶『空』桶」形成強烈對比，這是什麼修辭？</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          ${['譬喻','擬人','映襯','排比'].map((opt,i)=>`<button onclick="window._magAns(${i})" class="px-btn dark py-2 rounded text-sm">${opt}</button>`).join('')}
+        </div>
+      </div>` : ''}
+    `);
+  }
+
+  window._magAct = (btnStep) => {
+    if (btnStep === 1 && step === 0) { step = 1; sfxOk(); renderStage(); }
+    else if (btnStep === 2 && step === 1) { step = 2; sfxOk(); renderStage(); }
+    else if (btnStep === 3 && step === 2) {
+      pours++; tone(680 + pours * 90, 0.08);
+      if (pours >= 4) { step = 3; sfxOk(); }
+      renderStage();
+    } else if (btnStep === 4 && step === 3) {
+      step = 4; sfxGong(); renderStage();
+    } else {
+      sfxBad(); toast('⚠️ 請依照課文順序操作喔！');
+    }
+  };
+  window._magAns = (i) => {
+    if (i === 2) {
+      gainReward(4);
+      openModal(n.name, n.place, n.emoji, `
+        <p class="text-base font-bold text-[#bbf7d0]">「太精彩了！就是『<b class="text-[#ffd86b]">映襯修辭</b>』！你已經獲得【✨ 戲法徽章】！現在只差最後一步：去右下角<b class="text-[#ff8585]">【考棚書院】</b>擊敗守關 BOSS『聊齋賞析文妖』！」</p>
+        <div class="text-right"><button onclick="closeModal()" class="px-btn px-5 py-2 rounded">前往最終決戰 ▶</button></div>`);
+    } else {
+      sfxBad(); state.hp = Math.max(1, state.hp - 1); updateHUD();
+      toast('❌ 不是這個修辭喔！提示：把「相反」的事物對比在一起！');
+    }
+  };
+  renderStage();
+}
+
+/* ---- QUEST 5: FINAL BOSS BATTLE (賞析結構與複句) ---- */
+function runQuest5() {
+  const n = NPCS[5];
+  let bossHp = 100, bIdx = 0;
+  const bossQs = [
+    { q:'【第一招・結構斬】課文賞析用了哪一組連接詞，把魔術表演歷程寫得條理分明？', o:['因為、所以、但是','首先、接著、最後','雖然、卻、還是','如果、就、否則'], a:1, skill:'順序連擊' },
+    { q:'【第二招・並列破】「旋出、即有」＿＿描繪白米瞬間出現的神奇，＿＿展現魔術手法的俐落。', o:['既……亦……','雖然……卻……','與其……不如……','寧可……也不……'], a:0, skill:'並列劍氣' },
+    { q:'【第三招・遞進閃】「頃刻兩席皆滿」＿＿點出又取又傾的快速流暢，＿＿加強了驚奇效果。', o:['因為……所以……','不是……就是……','除了……更……','即使……也……'], a:2, skill:'遞進星光' },
+    { q:'【終極奧義・奇在多也】作者開頭先寫「無底，中空，亦如俗戲」，對全篇有什麼關鍵作用？', o:['單純湊字數','證明桶子普通無處藏米，更能凸顯後面變出兩席白米的「奇在多也」！','批評桶子品質不好','教觀眾自己做木桶'], a:1, skill:'聊齋終極破邪斬' }
+  ];
+
+  function renderBoss(feedback='') {
+    const q = bossQs[bIdx];
+    openModal('🦊 終極 BOSS 戰：聊齋賞析文妖', '打敗文妖即可獲得【👑 首席戲法師】稱號！', '🦊', `
+      <div class="relative bg-[#130c24] border-3 border-[#f43f5e] rounded p-4 text-center">
+        <div class="flex items-center justify-between text-xs font-black mb-1">
+          <span class="text-[#ff8585]">🦊 聊齋賞析文妖</span>
+          <span class="text-[#ffd86b]">HP ${bossHp} / 100</span>
+        </div>
+        <div class="h-4 bg-[#2e1a2e] rounded border border-[#f43f5e] overflow-hidden mb-3">
+          <div class="h-full bg-gradient-to-r from-[#ef4444] to-[#f97316] transition-all duration-300" style="width:${bossHp}%"></div>
+        </div>
+        <div id="bossSprite" class="text-6xl my-2 inline-block">🦊✨</div>
+        <div class="text-xs font-bold text-[#c4b5fd]">「想通過第十課考驗？先接下我的文章賞析絕招吧！」</div>
+      </div>
+
+      <div class="text-base sm:text-lg font-black text-[#ffd86b]">${q.q}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        ${q.o.map((opt, i) => `<button onclick="window._bossAtk(${i})" class="px-btn dark text-left p-3 rounded text-sm sm:text-base"><span class="text-[#67e8f9] mr-2">${'ABCD'[i]}.</span>${opt}</button>`).join('')}
+      </div>
+      ${feedback ? `<div class="p-2.5 rounded font-bold text-sm bg-[#4c1d24] border-2 border-[#f87171] text-[#fecaca]">${feedback}</div>` : ''}
+    `);
+  }
+
+  window._bossAtk = (pick) => {
+    const q = bossQs[bIdx];
+    if (pick === q.a) {
+      bossHp -= 25;
+      sfxOk();
+      const sp = document.getElementById('bossSprite');
+      if (sp) {
+        sp.classList.add('shake');
+        const pop = document.createElement('div');
+        pop.className = 'dmg-pop text-[#facc15]';
+        pop.style.left = '50%'; pop.style.top = '30%';
+        pop.textContent = `💥 ${q.skill} -25!`;
+        sp.parentElement.appendChild(pop);
+      }
+      setTimeout(() => {
+        bIdx++;
+        if (bIdx < bossQs.length) renderBoss();
+        else showVictory();
+      }, 650);
+    } else {
+      sfxBad();
+      state.wrongCount++;
+      state.hp = Math.max(1, state.hp - 1); updateHUD();
+      renderBoss('❌ 文妖擋下了你的攻擊（扣 1 顆心）！再選一次正確招式反擊！');
+    }
+  };
+
+  renderBoss();
+}
+
+function showVictory() {
+  gainReward(5);
+  sfxGong();
+  const stars = state.wrongCount <= 1 ? '⭐⭐⭐（滿分神級書生！）' : state.wrongCount <= 4 ? '⭐⭐（優秀戲法師！）' : '⭐（順利過關！）';
+  openModal('👑 冒險通關！', '恭喜成為【聊齋首席大魔術師】', '🏆', `
+    <div class="bg-gradient-to-br from-[#2b1f4d] to-[#1a3a4a] border-3 border-[#ffd86b] rounded p-5 text-center space-y-2">
+      <div class="text-5xl">👑🎉🎩</div>
+      <div class="text-2xl font-black text-[#ffd86b]">全課六大任務 100% 制霸！</div>
+      <div class="text-lg font-black text-[#67e8f9]">評價：${stars}</div>
+      <div class="text-sm font-bold text-[#e2daf0]">累積經驗值：${state.exp} EXP ｜ 答錯次數：${state.wrongCount} 次</div>
+    </div>
+    <div class="bg-[#241e3d] border-2 border-[#6d5ca8] rounded p-4 text-xs sm:text-sm font-bold space-y-1.5 text-[#e2daf0]">
+      <div class="text-[#ffd86b] font-black text-base mb-1">📚 本次冒險你已經學會了第十課〈戲術〉全部重點：</div>
+      <div>✅ <b>作者與文體</b>：清代蒲松齡《聊齋誌異》，69 字精簡文言文。</div>
+      <div>✅ <b>字詞與成語</b>：傾/頃、猶、墊、舀、鉅細靡遺、嘖嘖稱奇。</div>
+      <div>✅ <b>文言密語</b>：代詞（者＝表演者、之＝木桶）、助詞（亦、也）。</div>
+      <div>✅ <b>情節與修辭</b>：鋪席→展桶→旋出傾注→量入舉桶，以「滿 vs. 空」<b>映襯</b>「奇在多也」。</div>
+      <div>✅ <b>賞析與句型</b>：首先→接著→最後；並列複句（既…亦…）、遞進複句（除了…更…）。</div>
+    </div>
+    <div class="flex justify-between gap-2">
+      <button onclick="location.reload()" class="px-btn dark px-4 py-2 rounded text-sm">🔄 重新冒險</button>
+      <button onclick="closeModal()" class="px-btn green px-6 py-2 rounded text-sm">繼續在聊齋古街散步 ▶</button>
+    </div>
+  `);
+}
+
+function startGame() {
+  document.getElementById('titleScreen').style.display = 'none';
+  sfxLevelUp();
+  updateHUD();
+  toast('🧭 任務 1：先走到左上角【聊齋茶攤】找蒲松齡爺爺！');
+}
+
+updateHUD();
+gameLoop();
+</script>
+</body>
+</html>
