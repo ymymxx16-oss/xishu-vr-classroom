@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🔥 戲術大爆走！無底神桶・百米狂飆</title>
+<script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #120c24; color: #fff;
+    font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  }
+  .arcade-btn {
+    background: linear-gradient(180deg, #ff9f43 0%, #ee5253 100%);
+    border: 3px solid #ffeaa7;
+    box-shadow: 0 6px 0 #832222, 0 10px 24px rgba(238,82,83,.45);
+    transition: transform .07s, box-shadow .07s;
+    cursor: pointer;
+  }
+  .arcade-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #832222; }
+  .arcade-btn.blue { background: linear-gradient(180deg, #48dbfb, #2e86de); border-color: #c7ecee; box-shadow: 0 6px 0 #1b4f8a; }
+  .arcade-btn.purple { background: linear-gradient(180deg, #a55eea, #7158e2); border-color: #e0c3fc; box-shadow: 0 6px 0 #3c2a8a; }
+  .arcade-btn.green { background: linear-gradient(180deg, #2ed573, #1e90ff); border-color: #c8f7dc; box-shadow: 0 6px 0 #145c38; }
+
+  @keyframes shake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-8px,4px)} 40%{transform:translate(8px,-4px)} 60%{transform:translate(-6px,-3px)} 80%{transform:translate(6px,3px)} }
+  .shaking { animation: shake .32s; }
+  @keyframes pulseRed { 0%,100%{box-shadow:inset 0 0 0 0 rgba(255,50,50,0)} 50%{box-shadow:inset 0 0 70px 14px rgba(255,40,40,0.55)} }
+  .danger-flash { animation: pulseRed .65s infinite; }
+  @keyframes feverGlow { 0%,100%{box-shadow:inset 0 0 50px rgba(255,215,0,0.25)} 50%{box-shadow:inset 0 0 90px rgba(255,140,0,0.55)} }
+  .fever-on { animation: feverGlow .6s infinite; }
+</style>
+</head>
+<body class="flex flex-col h-full">
+
+<!-- ================= TOP ARCADE HUD ================= -->
+<header class="shrink-0 z-30 bg-[#1a1133]/95 border-b-4 border-[#feca57] px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+  <div class="flex items-center gap-2 sm:gap-3">
+    <span class="text-xl sm:text-2xl font-black text-[#feca57] tracking-wide">🔥 戲術大爆走</span>
+    <span id="hudHearts" class="text-lg sm:text-xl tracking-tight">❤️❤️❤️</span>
+  </div>
+
+  <!-- Fever Bar -->
+  <div class="hidden md:flex items-center gap-2 flex-1 max-w-xs">
+    <span class="text-xs font-black text-[#ff9ff3] shrink-0">⚡ FEVER</span>
+    <div class="flex-1 h-4 bg-[#2c1e52] rounded-full border-2 border-[#a55eea] overflow-hidden">
+      <div id="feverBar" class="h-full bg-gradient-to-r from-[#00d2d3] via-[#feca57] to-[#ff6b6b] transition-all duration-150" style="width:0%"></div>
+    </div>
+  </div>
+
+  <div class="flex items-center gap-3 sm:gap-4">
+    <div class="text-center">
+      <div class="text-[10px] font-bold text-[#c8d6e5] leading-none">SCORE</div>
+      <div id="hudScore" class="text-xl sm:text-2xl font-black text-[#1dd1a1] tabular-nums leading-tight">0</div>
+    </div>
+    <div class="text-center">
+      <div class="text-[10px] font-bold text-[#c8d6e5] leading-none">COMBO</div>
+      <div id="hudCombo" class="text-xl sm:text-2xl font-black text-[#feca57] tabular-nums leading-tight">x0</div>
+    </div>
+    <div class="bg-[#ee5253] border-2 border-[#ffeaa7] rounded-xl px-3 py-0.5 text-center">
+      <div class="text-[10px] font-black leading-none">TIME</div>
+      <div id="hudTime" class="text-xl sm:text-2xl font-black tabular-nums leading-tight">75</div>
+    </div>
+    <button id="bgmBtn" onclick="toggleMute()" class="bg-[#2c1e52] border-2 border-[#8395a7] rounded-xl px-2.5 py-1.5 text-sm font-black">🔊</button>
+  </div>
+</header>
+
+<!-- ================= GAME STAGE ================= -->
+<main id="stageWrap" class="relative flex-1 min-h-0 overflow-hidden bg-[#120c24]">
+  <canvas id="cv" class="w-full h-full block cursor-crosshair"></canvas>
+
+  <!-- Start Menu Overlay -->
+  <div id="startOverlay" class="fixed inset-0 z-40 bg-[#0e0820]/92 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-xl w-full bg-[#1e143d] border-4 border-[#feca57] rounded-3xl p-6 sm:p-7 text-center shadow-2xl space-y-4">
+      <div class="inline-block bg-[#ee5253] text-white text-xs font-black px-3 py-1 rounded-full">南一六上第十課〈戲術〉・極速動作街機</div>
+      <h1 class="text-3xl sm:text-5xl font-black text-[#feca57] drop-shadow">
+        🔥 戲術大爆走！<br><span class="text-xl sm:text-2xl text-[#48dbfb]">無底神桶・百米狂飆</span>
+      </h1>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left text-xs sm:text-sm font-bold">
+        <div class="bg-[#2c1e57] border-2 border-[#48dbfb] rounded-2xl p-3">
+          <div class="text-2xl mb-1">🍚 點擊接白米</div>
+          狂點飛出的<b>白米滿升</b>與<b>黃金神升</b>累積連擊，衝進 <b>FEVER 雙倍狂熱</b>！
+        </div>
+        <div class="bg-[#2c1e57] border-2 border-[#ff6b6b] rounded-2xl p-3">
+          <div class="text-2xl mb-1">💣 閃避錯字彈</div>
+          寫著<b>錯字／錯音</b>的炸彈與偷米鼠千萬別點！點到扣心斷連擊！
+        </div>
+        <div class="bg-[#2c1e57] border-2 border-[#feca57] rounded-2xl p-3">
+          <div class="text-2xl mb-1">⚡ 6秒古文拆彈</div>
+          踢館妖狐隨時突襲！6 秒內秒答〈戲術〉題目轟飛它＋補血！
+        </div>
+      </div>
+
+      <div class="flex items-center justify-center gap-2">
+        <input id="playerName" type="text" maxlength="10" placeholder="輸入名字或組別（例：第3組）" class="bg-[#120c24] border-2 border-[#a55eea] rounded-xl px-4 py-2.5 text-white font-black text-center w-64 focus:outline-none focus:border-[#feca57]">
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-3">
+        <button onclick="startGame(75)" class="arcade-btn text-xl sm:text-2xl font-black px-8 py-3.5 rounded-2xl">🚀 開始狂飆！（75秒）</button>
+        <button onclick="showBoardModal()" class="arcade-btn purple text-base font-black px-5 py-3.5 rounded-2xl">🏆 班級排行榜</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sudden 6-Second QTE Quiz Modal (Bullet Time!) -->
+  <div id="qteOverlay" class="fixed inset-0 z-40 bg-black/75 hidden items-center justify-center p-3 sm:p-5 danger-flash">
+    <div class="max-w-2xl w-full bg-[#24133d] border-4 border-[#ff6b6b] rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-4xl">🦊💥</span>
+          <div>
+            <div class="text-xs font-black text-[#ff9ff3]">踢館妖狐突襲！慢動作古文拆彈！</div>
+            <div class="text-lg sm:text-xl font-black text-[#feca57]">限時秒答轟飛它（答對 ＋500 分＋回血！）</div>
+          </div>
+        </div>
+        <div id="qteTimer" class="text-4xl sm:text-5xl font-black text-[#ff6b6b] tabular-nums bg-black/40 px-4 py-1 rounded-2xl border-2 border-[#ff6b6b]">6.0</div>
+      </div>
+      <div class="h-3 bg-black/50 rounded-full overflow-hidden">
+        <div id="qteBar" class="h-full bg-gradient-to-r from-[#ff6b6b] to-[#feca57]" style="width:100%"></div>
+      </div>
+      <div id="qteQ" class="text-xl sm:text-2xl font-black text-white leading-snug">題目載入中…</div>
+      <div id="qteOpts" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      <div id="qteFb" class="hidden text-center font-black text-lg p-2.5 rounded-xl"></div>
+    </div>
+  </div>
+
+  <!-- Finale Mash Overlay (最後 8 秒：一一量入・畢而舉之！) -->
+  <div id="finaleOverlay" class="fixed inset-0 z-40 bg-black/70 hidden items-center justify-center p-4">
+    <div class="max-w-xl w-full bg-gradient-to-b from-[#2c1654] to-[#1a0f33] border-4 border-[#feca57] rounded-3xl p-6 text-center shadow-2xl space-y-4">
+      <div class="text-sm font-black text-[#48dbfb] tracking-widest">終極收尾階段！一一量入，畢而舉之！</div>
+      <h2 class="text-3xl sm:text-4xl font-black text-[#feca57]">⚡ 8 秒狂點把白米吸回空桶！</h2>
+      <div class="flex items-center justify-center gap-4">
+        <span class="text-4xl">🍚</span>
+        <div class="flex-1 h-7 bg-black/50 rounded-full border-2 border-[#feca57] overflow-hidden">
+          <div id="mashBar" class="h-full bg-gradient-to-r from-[#1dd1a1] via-[#feca57] to-[#ff6b6b] transition-all duration-75" style="width:0%"></div>
+        </div>
+        <span class="text-4xl">🪣</span>
+      </div>
+      <div class="text-lg font-black text-[#ff9ff3]">剩餘時間：<span id="mashTime" class="text-3xl text-[#ff6b6b] tabular-nums">8.0</span> 秒 ｜ 進度：<span id="mashPct">0</span>%</div>
+      <button id="mashBtn" onclick="doMash()" class="arcade-btn w-full py-6 rounded-3xl text-3xl sm:text-4xl font-black">
+        🪣 狂點吸米！（或狂按空白鍵！）
+      </button>
+    </div>
+  </div>
+
+  <!-- Game Over / Result Overlay -->
+  <div id="resultOverlay" class="fixed inset-0 z-50 bg-[#0e0820]/92 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="max-w-xl w-full bg-[#1e143d] border-4 border-[#feca57] rounded-3xl p-6 text-center shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div id="resRank" class="text-7xl font-black text-[#feca57] drop-shadow">S</div>
+      <h2 id="resTitle" class="text-2xl sm:text-3xl font-black text-white">奇在多也！無雙神手戲法師！</h2>
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="bg-[#2c1e57] rounded-2xl p-3"><div class="text-xs text-[#c8d6e5]">最終分數</div><div id="resScore" class="text-2xl font-black text-[#1dd1a1]">0</div></div>
+        <div class="bg-[#2c1e57] rounded-2xl p-3"><div class="text-xs text-[#c8d6e5]">最高連擊</div><div id="resCombo" class="text-2xl font-black text-[#feca57]">0</div></div>
+        <div class="bg-[#2c1e57] rounded-2xl p-3"><div class="text-xs text-[#c8d6e5]">拆彈答對</div><div id="resQuiz" class="text-2xl font-black text-[#48dbfb]">0/0</div></div>
+      </div>
+      <div id="resReview" class="text-left bg-[#140d2b] border-2 border-[#6c5ce7] rounded-2xl p-3.5 text-xs sm:text-sm font-bold space-y-1 text-[#dfe6e9]"></div>
+      <div class="flex flex-wrap justify-center gap-3">
+        <button onclick="startGame(75)" class="arcade-btn text-lg font-black px-6 py-3 rounded-2xl">🔥 再戰一場！</button>
+        <button onclick="showBoardModal()" class="arcade-btn purple text-base font-black px-5 py-3 rounded-2xl">🏆 看排行榜</button>
+        <button onclick="backToMenu()" class="arcade-btn blue text-base font-black px-5 py-3 rounded-2xl">🏠 回主選單</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div id="boardModal" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="max-w-md w-full bg-[#1e143d] border-4 border-[#feca57] rounded-3xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-xl font-black text-[#feca57]">🏆 班級神手排行榜</h3>
+        <button onclick="document.getElementById('boardModal').classList.add('hidden')" class="bg-white/15 w-8 h-8 rounded-full font-black">✕</button>
+      </div>
+      <div id="boardList" class="space-y-2 max-h-[55vh] overflow-y-auto"></div>
+      <div class="mt-4 text-right">
+        <button onclick="if(confirm('清空本機排行榜？')){localStorage.removeItem('xishu_lb_v1');showBoardModal();}" class="text-xs font-bold text-[#ff7675] underline">清空紀錄</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+/* =================== AUDIO (8-BIT ARCADE SFX + BEAT) =================== */
+let actx = null, muted = false;
+function ac() { return actx || (actx = new (window.AudioContext || window.webkitAudioContext)()); }
+function sfx(f, d=0.08, type='square', vol=0.14, delay=0) {
+  if (muted) return;
+  try {
+    const c = ac(), o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = f; o.connect(g); g.connect(c.destination);
+    const t = c.currentTime + delay;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    o.start(t); o.stop(t + d);
+  } catch(e) {}
+}
+function sfxCatch(combo) { sfx(440 + Math.min(20, combo) * 32, 0.08, 'triangle', 0.18); }
+function sfxGold() { [660,880,1174].forEach((f,i)=>sfx(f,.09,'square',.14,i*.05)); }
+function sfxBoom() { sfx(130, 0.25, 'sawtooth', 0.22); sfx(80, 0.3, 'sawtooth', 0.2, 0.06); }
+function sfxFever() { [523,659,784,1046,1318].forEach((f,i)=>sfx(f,.1,'square',.14,i*.06)); }
+function sfxGong() { [220,277,330,440].forEach((f,i)=>sfx(f,0.9,'triangle',0.16/(i+1),0)); }
+function toggleMute() { muted = !muted; document.getElementById('bgmBtn').textContent = muted ? '🔇' : '🔊'; }
+
+/* =================== LESSON 10 QUESTION BANK =================== */
+const QBANK = [
+  { q:'「頃刻兩席皆滿」的「頃」正確讀音與意思是？', o:['ㄑㄧㄥ，倒出來','ㄑㄧㄥˇ，極短時間','ㄑㄧㄥˋ，慶祝','ㄐㄧㄥˇ，很久'], a:1, note:'頃(ㄑㄧㄥˇ)刻＝極短時間；傾(ㄑㄧㄥ)注＝倒出來！' },
+  { q:'「畢而舉之，猶空桶」中的「之」是指什麼？', o:['白米','草席','木桶','觀眾'], a:2, note:'「舉之」的「之」是代詞，指前面提過的「木桶」。' },
+  { q:'「頃刻兩席皆滿」與「猶空桶」強烈對比，這是什麼修辭？', o:['譬喻','擬人','映襯','排比'], a:2, note:'「滿」與「空」相反對比 ➔ 映襯修辭！' },
+  { q:'〈戲術〉出自清代哪位作家的哪部作品？', o:['蒲松齡《聊齋誌異》','羅貫中《三國演義》','吳承恩《西遊記》','劉義慶《世說新語》'], a:0, note:'清代蒲松齡《聊齋誌異》！' },
+  { q:'哪一組語詞最能表現魔術師手法「俐落快速」？', o:['無底、中空','旋出、即有、頃刻','二席、街上','白米、空桶'], a:1, note:'旋出、即有、又取又傾、頃刻 ➔ 展現手法俐落快速！' },
+  { q:'「畢而舉之，『猶』空桶」中的「猶」意思是？', o:['猶豫','依然、還是','非常','已經'], a:1, note:'猶空桶＝依然是原本的空桶！' },
+  { q:'「『亦』如俗戲」與「奇在多『也』」，「亦」和「也」是？', o:['動詞','量詞','語助詞','名詞'], a:2, note:'亦（無義助詞）、也（感嘆助詞）。' },
+  { q:'作者讚嘆「奇在多也！」，最驚奇的是？', o:['桶子很重','無底空桶變出極多白米','觀眾太多','街上太擠'], a:1, note:'無底中空卻變出兩席滿滿白米，奇在「多」也！' },
+  { q:'課文賞析用哪一組連接詞寫出魔術歷程？', o:['首先、接著、最後','因為、所以、但是','雖然、卻、還是','如果、就、否則'], a:0, note:'賞析結構：首先（主角道具）→接著（手法映襯）→最後（心得）！' },
+  { q:'「『旋出、即有』＿＿描繪神奇，＿＿展現俐落。」適合填入？', o:['既……亦……','雖然……卻……','寧可……也不……','與其……不如……'], a:0, note:'並列複句「既……亦……」！' },
+  { q:'「頃刻兩席皆滿」＿＿點出快速，＿＿加強驚奇效果。', o:['因為……所以……','不是……就是……','除了……更……','即使……也……'], a:2, note:'遞進複句「除了……更……」！' },
+  { q:'不到百字卻把人物道具過程寫得清清楚楚，可用哪個成語？', o:['鉅細靡遺','以卵擊石','大勢已去','勃然大怒'], a:0, note:'鉅細靡遺（靡讀ㄇㄧˇ）＝大小事都不遺漏！' }
+];
+
+const BAD_WORDS = ['錯字：頃注!','錯音：傾(ㄑㄧㄥˇ)','錯字：猶豫桶','錯義：畢=毛筆','偷米鼠🐭','錯修辭：譬喻'];
+const GOOD_WORDS = ['白米滿升🍚','旋出即有✨','又取又傾🍚','頃刻皆滿🍚','奇在多也✨'];
+
+/* =================== CANVAS ENGINE =================== */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W = 800, H = 500;
+function resize() {
+  const r = document.getElementById('stageWrap').getBoundingClientRect();
+  W = cv.width = Math.max(360, Math.floor(r.width));
+  H = cv.height = Math.max(360, Math.floor(r.height));
+}
+window.addEventListener('resize', resize);
+resize();
+
+let running = false, paused = false;
+let score = 0, combo = 0, maxCombo = 0, hp = 3, timeLeft = 75;
+let fever = 0, feverActive = 0; // feverActive > 0 means fever mode seconds left
+let riceL = 0, riceR = 0;
+let items = [], particles = [], floats = [];
+let spawnTimer = 0, qteCooldown = 16, qteDone = 0, qteCorrect = 0, qtePool = [], wrongNotes = [];
+let finaleTriggered = false, mashPct = 0, mashTime = 8, mashIv = null;
+let lastTs = 0, bucketBounce = 0;
+
+function startGame(sec=75) {
+  document.getElementById('startOverlay').classList.add('hidden');
+  document.getElementById('resultOverlay').classList.add('hidden');
+  document.getElementById('qteOverlay').classList.add('hidden');
+  document.getElementById('finaleOverlay').classList.add('hidden');
+  document.getElementById('stageWrap').classList.remove('fever-on');
+
+  running = true; paused = false;
+  score = 0; combo = 0; maxCombo = 0; hp = 3; timeLeft = sec;
+  fever = 0; feverActive = 0; riceL = 0; riceR = 0;
+  items = []; particles = []; floats = []; wrongNotes = [];
+  spawnTimer = 0.2; qteCooldown = 14; qteDone = 0; qteCorrect = 0; finaleTriggered = false;
+  qtePool = QBANK.slice().sort(() => Math.random() - 0.5);
+  lastTs = performance.now();
+  sfxGong();
+  updateHud();
+  requestAnimationFrame(loop);
+}
+
+function updateHud() {
+  document.getElementById('hudScore').textContent = score;
+  document.getElementById('hudCombo').textContent = 'x' + combo;
+  document.getElementById('hudHearts').textContent = '❤️'.repeat(hp) + '🖤'.repeat(Math.max(0, 3 - hp));
+  document.getElementById('hudTime').textContent = Math.max(0, Math.ceil(timeLeft));
+  document.getElementById('feverBar').style.width = (feverActive > 0 ? (feverActive / 8 * 100) : fever) + '%';
+}
+
+function spawnItem() {
+  const isFever = feverActive > 0;
+  const r = Math.random();
+  let kind = 'rice';
+  if (isFever) kind = r < 0.35 ? 'gold' : 'rice';
+  else if (r < 0.26) kind = 'bomb';
+  else if (r < 0.38) kind = 'gold';
+
+  const side = Math.random() < 0.5 ? -1 : 1;
+  const vx = side * (W * (0.14 + Math.random() * 0.22));
+  const vy = -(H * (0.72 + Math.random() * 0.28));
+  items.push({
+    x: W / 2 + (Math.random() - 0.5) * 30,
+    y: H - 115,
+    vx, vy,
+    r: kind === 'gold' ? 36 : 38,
+    kind,
+    label: kind === 'bomb' ? BAD_WORDS[Math.floor(Math.random()*BAD_WORDS.length)] : (kind === 'gold' ? '黃金神升✨' : GOOD_WORDS[Math.floor(Math.random()*GOOD_WORDS.length)]),
+    rot: 0, vrot: (Math.random() - 0.5) * 4,
+    hit: false
+  });
+  bucketBounce = 1;
+}
+
+function addParticles(x, y, col, n=14) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 90 + Math.random() * 240;
+    particles.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 60, r: 3 + Math.random()*5, col, life: 0.55 + Math.random()*0.25 });
+  }
+}
+function addFloat(x, y, text, col='#feca57') {
+  floats.push({ x, y, text, col, life: 0.9 });
+}
+
+function hitAt(mx, my) {
+  if (!running || paused) return;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (Math.hypot(mx - it.x, my - it.y) <= it.r + 22) {
+      items.splice(i, 1);
+      if (it.kind === 'bomb') {
+        sfxBoom();
+        combo = 0; hp--;
+        addParticles(it.x, it.y, '#ff4757', 22);
+        addFloat(it.x, it.y, '💥 錯字炸彈！-1❤️', '#ff6b6b');
+        document.getElementById('stageWrap').classList.add('shaking');
+        setTimeout(() => document.getElementById('stageWrap').classList.remove('shaking'), 340);
+        updateHud();
+        if (hp <= 0) endGame();
+      } else {
+        combo++; maxCombo = Math.max(maxCombo, combo);
+        const mult = feverActive > 0 ? 2 : 1;
+        const pts = (it.kind === 'gold' ? 300 : 100) * mult + combo * 10;
+        score += pts;
+        if (it.x < W / 2) riceL = Math.min(100, riceL + 6); else riceR = Math.min(100, riceR + 6);
+        if (it.kind === 'gold') { sfxGold(); addParticles(it.x, it.y, '#feca57', 20); }
+        else { sfxCatch(combo); addParticles(it.x, it.y, '#ffffff', 12); }
+        addFloat(it.x, it.y, `+${pts}${mult>1?' 🔥':''}`, it.kind==='gold'?'#feca57':'#1dd1a1');
+        if (feverActive <= 0) {
+          fever = Math.min(100, fever + (it.kind === 'gold' ? 28 : 14));
+          if (fever >= 100) {
+            feverActive = 8; fever = 0; sfxFever();
+            document.getElementById('stageWrap').classList.add('fever-on');
+            addFloat(W/2, H*0.35, '🔥 頃刻兩席皆滿！FEVER ×2！', '#ff9ff3');
+          }
+        }
+        updateHud();
+      }
+      return;
+    }
+  }
+}
+
+cv.addEventListener('pointerdown', e => {
+  const r = cv.getBoundingClientRect();
+  hitAt(e.clientX - r.left, e.clientY - r.top);
+});
+// Keyboard Left/Right auto-catches nearest good item on that side!
+window.addEventListener('keydown', e => {
+  if (finaleTriggered && e.code === 'Space') { e.preventDefault(); doMash(); return; }
+  if (!running || paused) return;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowRight' || e.code === 'KeyD') {
+    const wantLeft = e.code === 'ArrowLeft' || e.code === 'KeyA';
+    const target = items.find(it => it.kind !== 'bomb' && (wantLeft ? it.x < W/2 : it.x >= W/2));
+    if (target) hitAt(target.x, target.y);
+  }
+});
+
+/* =================== 6-SECOND QTE QUIZ (BULLET TIME!) =================== */
+let qteIv = null;
+function triggerQTE() {
+  if (!qtePool.length) qtePool = QBANK.slice().sort(() => Math.random() - 0.5);
+  const q = qtePool.pop();
+  paused = true; qteDone++;
+  let left = 6.0;
+  const ov = document.getElementById('qteOverlay');
+  ov.classList.remove('hidden'); ov.classList.add('flex');
+  document.getElementById('qteQ').textContent = q.q;
+  document.getElementById('qteFb').classList.add('hidden');
+  document.getElementById('qteOpts').innerHTML = q.o.map((opt, i) => `
+    <button onclick="answerQTE(${i})" class="arcade-btn blue text-left px-4 py-3 rounded-2xl text-base sm:text-lg font-black">
+      <span class="text-[#feca57] mr-1.5">${'ABCD'[i]}.</span>${opt}
+    </button>`).join('');
+  window._curQ = q;
+  sfx(920, 0.12, 'sawtooth', 0.16);
+
+  clearInterval(qteIv);
+  qteIv = setInterval(() => {
+    left -= 0.1;
+    document.getElementById('qteTimer').textContent = Math.max(0, left).toFixed(1);
+    document.getElementById('qteBar').style.width = (Math.max(0, left) / 6 * 100) + '%';
+    if (Math.abs(left - Math.round(left)) < 0.06 && left > 0) sfx(700, 0.04, 'square', 0.08);
+    if (left <= 0) answerQTE(-1);
+  }, 100);
+}
+
+function answerQTE(pick) {
+  clearInterval(qteIv);
+  const q = window._curQ;
+  const fb = document.getElementById('qteFb');
+  fb.classList.remove('hidden');
+  document.querySelectorAll('#qteOpts button').forEach(b => b.disabled = true);
+  if (pick === q.a) {
+    qteCorrect++;
+    score += 500; hp = Math.min(3, hp + 1);
+    sfxFever();
+    fb.className = 'text-center font-black text-base sm:text-lg p-3 rounded-xl bg-[#1dd1a1] text-[#0c2e22]';
+    fb.textContent = `💥 秒殺踢館妖狐！＋500 分＋回血 ❤️｜${q.note}`;
+  } else {
+    hp--; combo = 0; wrongNotes.push(q.note);
+    sfxBoom();
+    fb.className = 'text-center font-black text-base sm:text-lg p-3 rounded-xl bg-[#ff6b6b] text-white';
+    fb.textContent = `😱 ${pick === -1 ? '時間到！' : '答錯了！'} -1❤️｜正解：${q.o[q.a]}（${q.note}）`;
+  }
+  updateHud();
+  setTimeout(() => {
+    document.getElementById('qteOverlay').classList.add('hidden');
+    document.getElementById('qteOverlay').classList.remove('flex');
+    if (hp <= 0) { endGame(); return; }
+    paused = false;
+    lastTs = performance.now();
+  }, 1450);
+}
+
+/* =================== FINALE: 8-SECOND MASH COLLECT! =================== */
+function startFinale() {
+  finaleTriggered = true; paused = true;
+  mashPct = 0; mashTime = 8.0;
+  const ov = document.getElementById('finaleOverlay');
+  ov.classList.remove('hidden'); ov.classList.add('flex');
+  sfxGong();
+  mashIv = setInterval(() => {
+    mashTime -= 0.1;
+    document.getElementById('mashTime').textContent = Math.max(0, mashTime).toFixed(1);
+    if (mashTime <= 0) finishFinale(false);
+  }, 100);
+}
+function doMash() {
+  if (!finaleTriggered) return;
+  mashPct = Math.min(100, mashPct + 5.5);
+  document.getElementById('mashBar').style.width = mashPct + '%';
+  document.getElementById('mashPct').textContent = Math.floor(mashPct);
+  sfx(500 + mashPct * 6, 0.05, 'triangle', 0.15);
+  if (mashPct >= 100) finishFinale(true);
+}
+function finishFinale(win) {
+  clearInterval(mashIv);
+  finaleTriggered = false;
+  document.getElementById('finaleOverlay').classList.add('hidden');
+  document.getElementById('finaleOverlay').classList.remove('flex');
+  if (win) {
+    score += 1000;
+    sfxGong();
+    addFloat(W/2, H/2, '✨ 畢而舉之，猶空桶！+1000！', '#feca57');
+  }
+  endGame();
+}
+
+/* =================== MAIN LOOP & RENDER =================== */
+function loop(ts) {
+  if (!running) return;
+  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  lastTs = ts;
+
+  if (!paused) {
+    timeLeft -= dt;
+    if (feverActive > 0) {
+      feverActive -= dt;
+      if (feverActive <= 0) document.getElementById('stageWrap').classList.remove('fever-on');
+    }
+    spawnTimer -= dt;
+    const rate = feverActive > 0 ? 0.24 : Math.max(0.36, 0.72 - (75 - timeLeft) * 0.0045);
+    if (spawnTimer <= 0) { spawnItem(); spawnTimer = rate; }
+
+    qteCooldown -= dt;
+    if (qteCooldown <= 0 && timeLeft > 12) {
+      qteCooldown = 16;
+      triggerQTE();
+    }
+
+    if (timeLeft <= 0 && !finaleTriggered) {
+      startFinale();
+    }
+
+    // Physics
+    const grav = H * 1.15;
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      it.x += it.vx * dt; it.y += it.vy * dt; it.vy += grav * dt; it.rot += it.vrot * dt;
+      if (it.y > H + 60) items.splice(i, 1);
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 400 * dt; p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i]; f.y -= 65 * dt; f.life -= dt;
+      if (f.life <= 0) floats.splice(i, 1);
+    }
+    if (bucketBounce > 0) bucketBounce = Math.max(0, bucketBounce - dt * 6);
+    updateHud();
+  }
+
+  drawScene();
+  requestAnimationFrame(loop);
+}
+
+function drawScene() {
+  // Night market sky gradient
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, feverActive > 0 ? '#3c1053' : '#130c2e');
+  bg.addColorStop(0.75, feverActive > 0 ? '#6a1b4d' : '#26174a');
+  bg.addColorStop(1, '#3d2318');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  // Festive hanging lanterns
+  for (let x = 60; x < W; x += 130) {
+    ctx.strokeStyle = '#feca57'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 26); ctx.stroke();
+    ctx.fillStyle = '#ff6b6b';
+    ctx.beginPath(); ctx.ellipse(x, 42, 16, 20, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#feca57'; ctx.fillRect(x - 7, 22, 14, 5); ctx.fillRect(x - 7, 60, 14, 5);
+  }
+
+  // Stage Floor
+  ctx.fillStyle = '#6e3f23'; ctx.fillRect(0, H - 96, W, 96);
+  ctx.fillStyle = '#9c5a32'; ctx.fillRect(0, H - 96, W, 12);
+
+  // Left & Right Straw Mats + Growing Rice Mountains
+  const matW = Math.min(220, W * 0.28);
+  ctx.fillStyle = '#e5c17b';
+  ctx.fillRect(24, H - 62, matW, 34);
+  ctx.fillRect(W - 24 - matW, H - 62, matW, 34);
+  if (riceL > 0) {
+    ctx.fillStyle = '#fffef2';
+    ctx.beginPath(); ctx.ellipse(24 + matW/2, H - 56, matW*0.42, 12 + riceL*0.45, 0, Math.PI, 0); ctx.fill();
+  }
+  if (riceR > 0) {
+    ctx.fillStyle = '#fffef2';
+    ctx.beginPath(); ctx.ellipse(W - 24 - matW/2, H - 56, matW*0.42, 12 + riceR*0.45, 0, Math.PI, 0); ctx.fill();
+  }
+
+  // Center Magic Barrel
+  const sc = 1 + bucketBounce * 0.16;
+  ctx.save();
+  ctx.translate(W / 2, H - 82);
+  ctx.scale(sc, 2 - sc);
+  ctx.fillStyle = '#b87333';
+  ctx.strokeStyle = '#feca57'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(-44, -46); ctx.lineTo(44, -46); ctx.lineTo(36, 44); ctx.lineTo(-36, 44); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#2d1608';
+  ctx.beginPath(); ctx.ellipse(0, -46, 44, 12, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = '900 18px "Noto Sans TC", sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('無底神桶', 0, 8);
+  ctx.restore();
+
+  // Flying Items
+  items.forEach(it => {
+    ctx.save();
+    ctx.translate(it.x, it.y);
+    ctx.rotate(it.rot * 0.15);
+    ctx.beginPath(); ctx.arc(0, 0, it.r, 0, Math.PI * 2);
+    if (it.kind === 'bomb') {
+      ctx.fillStyle = '#2f131e'; ctx.strokeStyle = '#ff4757';
+    } else if (it.kind === 'gold') {
+      ctx.fillStyle = '#5c3c00'; ctx.strokeStyle = '#feca57';
+    } else {
+      ctx.fillStyle = '#143852'; ctx.strokeStyle = '#48dbfb';
+    }
+    ctx.lineWidth = 4; ctx.fill(); ctx.stroke();
+
+    ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(it.kind === 'bomb' ? '💣' : (it.kind === 'gold' ? '🌟' : '🍚'), 0, -8);
+    ctx.font = '900 12px "Noto Sans TC", sans-serif';
+    ctx.fillStyle = it.kind === 'bomb' ? '#ff9f9f' : '#ffffff';
+    ctx.fillText(it.label, 0, 18);
+    ctx.restore();
+  });
+
+  // Particles
+  particles.forEach(p => {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.col;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // Floating Texts
+  floats.forEach(f => {
+    ctx.globalAlpha = Math.min(1, f.life * 1.4);
+    ctx.font = '900 22px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 4; ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.col; ctx.fillText(f.text, f.x, f.y);
+  });
+  ctx.globalAlpha = 1;
+}
+
+/* =================== END GAME & LEADERBOARD =================== */
+function endGame() {
+  running = false; paused = true;
+  clearInterval(qteIv); clearInterval(mashIv);
+  document.getElementById('stageWrap').classList.remove('fever-on');
+
+  const rank = score >= 6000 ? 'S' : score >= 3500 ? 'A' : score >= 1800 ? 'B' : 'C';
+  const titles = { S:'👑 奇在多也！傳說級神手戲法師！', A:'🔥 旋出即有！超強街頭魔術大師！', B:'✨ 俐落流暢！表現亮眼的戲法新星！', C:'🎩 剛開鑼暖身！再來一局破紀錄！' };
+  document.getElementById('resRank').textContent = rank;
+  document.getElementById('resTitle').textContent = titles[rank];
+  document.getElementById('resScore').textContent = score;
+  document.getElementById('resCombo').textContent = 'x' + maxCombo;
+  document.getElementById('resQuiz').textContent = `${qteCorrect}/${qteDone}`;
+
+  const rev = document.getElementById('resReview');
+  rev.innerHTML = wrongNotes.length
+    ? `<div class="text-[#feca57] font-black mb-1">📝 剛剛差一點！考前秒記小提醒：</div>` + wrongNotes.map(n => `<div>• ${n}</div>`).join('')
+    : `<div class="text-[#1dd1a1] font-black">🌟 太神啦！所有古文拆彈題全數命中，完全掌握〈戲術〉重點！</div>`;
+
+  // Save to local leaderboard
+  const name = (document.getElementById('playerName').value || '').trim() || '無名戲法師';
+  let lb = []; try { lb = JSON.parse(localStorage.getItem('xishu_lb_v1')) || []; } catch(e) {}
+  lb.push({ name, score, rank, combo: maxCombo });
+  lb.sort((a, b) => b.score - a.score);
+  lb = lb.slice(0, 10);
+  try { localStorage.setItem('xishu_lb_v1', JSON.stringify(lb)); } catch(e) {}
+
+  const ov = document.getElementById('resultOverlay');
+  ov.classList.remove('hidden'); ov.classList.add('flex');
+}
+
+function showBoardModal() {
+  let lb = []; try { lb = JSON.parse(localStorage.getItem('xishu_lb_v1')) || []; } catch(e) {}
+  const el = document.getElementById('boardList');
+  el.innerHTML = lb.length ? lb.map((r, i) => `
+    <div class="flex items-center justify-between bg-[#2c1e57] rounded-xl px-3.5 py-2 font-black">
+      <span>${i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.'} ${r.name}</span>
+      <span class="text-[#1dd1a1]">${r.score} 分 <span class="text-xs text-[#feca57]">(${r.rank})</span></span>
+    </div>`).join('') : '<div class="text-center text-sm text-[#c8d6e5] py-6">目前還沒有紀錄，快來搶下第一名！</div>';
+  const m = document.getElementById('boardModal');
+  m.classList.remove('hidden'); m.classList.add('flex');
+}
+function backToMenu() {
+  document.getElementById('resultOverlay').classList.add('hidden');
+  document.getElementById('startOverlay').classList.remove('hidden');
+}
+</script>
+</body>
+</html>
